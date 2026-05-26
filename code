@@ -1,0 +1,130 @@
+import nltk
+import random
+import string
+
+from nltk.stem import WordNetLemmatizer
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+import streamlit as st
+
+# Download required NLTK data
+nltk.download('punkt')
+nltk.download('wordnet')
+
+# ---------------- CHATBOT DATA ---------------- #
+
+corpus = """
+hello.
+hi.
+hey.
+
+how are you?
+I am good.
+
+what is your name?
+my name is yuki(ai chatbot).
+
+who created you?
+i was created by using python.
+
+what can you do for me?
+i can answer simple questions.
+
+ok bye.
+yeah bye.
+
+okay let me ask you some questions.
+okay i can answer you.
+
+what is python?
+python is an object oriented language.
+
+what is machine learning?
+machine learning is a branch of Artificial intelligence.
+
+what is ai?
+ai stands for artificial intelligence.
+"""
+
+# ---------------- NLP SETUP ---------------- #
+
+lemmer = WordNetLemmatizer()
+
+sentence_tokens = nltk.sent_tokenize(corpus.lower())
+
+remove_punctuation = dict(
+    (ord(punctuation), None)
+    for punctuation in string.punctuation
+)
+
+# Greeting words
+greeting_inputs = ("hello", "hi", "hey", "good morning")
+
+greeting_responses = [
+    "Hello 👋",
+    "Hi there 😊",
+    "Hey!",
+    "Good Morning ☀️"
+]
+
+# ---------------- FUNCTIONS ---------------- #
+
+def normalize_text(text):
+    return text.lower().translate(remove_punctuation)
+
+def greeting(sentence):
+    for word in sentence.split():
+        if word.lower() in greeting_inputs:
+            return random.choice(greeting_responses)
+
+def yuki_response(user_input):
+
+    sentence_tokens.append(user_input)
+
+    vectorizer = TfidfVectorizer(tokenizer=nltk.word_tokenize)
+    tfidf = vectorizer.fit_transform(
+        [normalize_text(sentence) for sentence in sentence_tokens]
+    )
+
+    similarity_values = cosine_similarity(tfidf[-1], tfidf)
+
+    index = similarity_values.argsort()[0][-2]
+
+    flat = similarity_values.flatten()
+    flat.sort()
+
+    score = flat[-2]
+
+    sentence_tokens.pop()
+
+    if score == 0:
+        return "Sorry 😔 I don't understand."
+
+    else:
+        return sentence_tokens[index]
+
+# ---------------- STREAMLIT UI ---------------- #
+
+st.set_page_config(page_title="Yuki AI Chatbot")
+
+st.title("🤖 Yuki AI Chatbot")
+st.write("Ask me anything about AI, Python, or Machine Learning!")
+
+user_input = st.text_input("You:")
+
+if st.button("Send"):
+
+    if user_input.lower() in ["bye", "exit", "quit"]:
+        st.write("Yuki: Bye 👋 Have a nice day!")
+
+    else:
+
+        greet = greeting(user_input)
+
+        if greet is not None:
+            st.write("Yuki:", greet)
+
+        else:
+            response = yuki_response(user_input)
+            st.write("Yuki:", response)
